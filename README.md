@@ -24,3 +24,4 @@ Willing to make friends with links exchanged? blog-link issue also OK.
 
 - [frg2089](https://github.com/frg2089)
 - [silvaire-qwq](https://github.com/silvaire-qwq)
+- [Alittfre/vitepress-theme-bluearchive](https://github.com/Alittfre/vitepress-theme-bluearchive)

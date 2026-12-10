@@ -11,7 +11,6 @@
 @import url("./components.css");
 @import url("./twikoo.css");
 @import url("katex/dist/katex.min.css");
-@import url("https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@200..900&display=swap");
 @import url('https://fonts.cdnfonts.com/css/cascadia-code');
 @import url("https://fonts.googleapis.com/css2?family=Playwrite+SK:wght@100..400&display=swap");
 @import url("/fonts/style.css");
@@ -22,10 +21,10 @@
 
 :root {
   /* font family */
-  --vp-font-family-base: "LXGW WenKai", system-ui, sans-serif;
+  --vp-font-family-base: "Blueaka", sans-serif;
   --vp-font-family-mono: "Cascadia Code", var(--vp-font-family-base);
   /* only for title !!!!!! */
-  --vp-font-family-title: "Noto Serif SC", var(--vp-font-family-base);
+  --vp-font-family-title: var(--vp-font-family-base);
   --vp-font-family-logo: "Playwrite SK", var(--vp-font-family-mono), var(--vp-font-family-base);
 
   /* Border Radius */
@@ -81,4 +80,3 @@
 .dark {
   --vp-mini-bg: var(--vp-c-border);
 }
-
