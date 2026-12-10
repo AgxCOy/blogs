@@ -19,8 +19,8 @@ const languageFile = languageMap[defaultLanguage] || en; // do not edit it
 // CONFIGS ----------------------------------------------------------------------
 export const globalConfig = {
   title: "Ag's Playground", // title
-  description: "Silver=Ag, L is Lin.", // description
-  author: "SilverAg.L", // your name
+  description: "Silver=Ag, H is Huang.", // description
+  author: "SilverAg.H", // your name
   favicon:
     "https://wsrv.nl/?url=github.com/AgxCOy.png?s=400&u=0a370792ba6bbb95a04d309171b562bcd7283a0f&v=4&mask=circle", // favicon (suggest: circle mask)
   url: "https://agxcoy.shimakaze.org", // main url (https://xxxx.xxx)
@@ -31,7 +31,7 @@ export const globalConfig = {
   },
   dateCreated: "2026-05-06", // date created (YYYY-MM-DD)
   deepHideNegative: true, // enable press "s" 1s to show negative button
-  firstPageMode: 2,  // 1 for splash 2 for banner
+  firstPageMode: 1,  // 1 for splash 2 for banner
 
   // theme setting
   styles: {
@@ -171,7 +171,7 @@ export const globalConfig = {
       {
         icon: "ph:laptop-duotone",
         title: "终端",
-        content: "Acer Swift SF314-511",
+        content: "Micro-Star MS-7C96",
       },
       {
         icon: "ph:sparkle-duotone",
