@@ -39,13 +39,13 @@ onMounted(() => {
     <component
       :is="'script'"
       defer
-      src="https://jsd-proxy.ygxz.in/npm/katex@0.6.0/dist/katex.min.js"
+      src="https://cdn.jsdelivr.net/npm/katex@0.6.0/dist/katex.min.js"
       crossorigin="anonymous"
     ></component>
     <component
       :is="'script'"
       defer
-      src="https://jsd-proxy.ygxz.in/npm/katex@0.6.0/dist/contrib/auto-render.min.js"
+      src="https://cdn.jsdelivr.net/npm/katex@0.6.0/dist/contrib/auto-render.min.js"
       crossorigin="anonymous"
     ></component>
 
