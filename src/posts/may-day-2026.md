@@ -5,7 +5,7 @@ description:
 tags: [？？？]
 category: 碎碎念
 # origin: https://github.com/silviare-qwq/Miracle
-image: https://agxcoy-static.apage.dev/cover/post-mayday2026.webp
+image: https://static.agxcoy.shimakaze.org/cover/post-may2026.avif
 negative: true
 ---
 

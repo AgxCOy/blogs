@@ -31,7 +31,7 @@ export const globalConfig = {
   },
   dateCreated: "2026-05-06", // date created (YYYY-MM-DD)
   deepHideNegative: true, // enable press "s" 1s to show negative button
-  firstPageMode: 1,  // 1 for splash 2 for banner
+  firstPageMode: 2,  // 1 for splash 2 for banner
 
   // theme setting
   styles: {
@@ -69,7 +69,7 @@ export const globalConfig = {
     // modules
     modules: {
       banner: {
-        imgurl: "https://agxcoy-static.apage.dev/136562527_p0.avif", // only work when type is image, e.g. "https://cdn.jsdelivr.net/gh/Miralous/Miracle@main/src/assets/banner.png"
+        imgurl: "https://static.agxcoy.shimakaze.org/136562527_p0.avif", // only work when type is image, e.g. "https://cdn.jsdelivr.net/gh/Miralous/Miracle@main/src/assets/banner.png"
         image: "50vh", // only work when type is "image", e.g. "65vh"
       },
       pictures: false, // show pictures

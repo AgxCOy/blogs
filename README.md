@@ -4,7 +4,7 @@
 
 参见 / See: [agxcoy.shimakaze.org](https://agxcoy.shimakaze.org)  
 留言 / leave comments: [Whiteboard](https://agxcoy.shimakaze.org/whiteboard)  
-数字名片 / link tree: [Links](http://agxcoy-static.apage.dev)
+数字名片 / link tree: [Links](http://static.agxcoy.shimakaze.org)
 
 ## 贡献 Contribution
 

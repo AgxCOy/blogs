@@ -8,7 +8,7 @@ tags:
   - Bottles
   - RA2
 category: 折腾流程
-image: https://agxcoy-static.apage.dev/cover/post-extreme_starry.avif
+image: https://static.agxcoy.shimakaze.org/cover/post-es.avif
 # origin: https://github.com/silvaire-qwq/miracle
 ---
 
