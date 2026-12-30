@@ -1,238 +1,225 @@
 ---
 title: 自组服务：让老机器“物尽其用”
 published: 2025-06-18
+updated: 2026-12-24
 description: 
 tags:
-  - RDP
   - 串流
-  - SSH
+  - Docker
+  - ImmortalWrt
 category: 灵机一动
 # origin: https://github.com/silvaire-qwq/miracle
 ---
 
-今年的 618 读者们都有过什么盘算呢？换机还是装新机？我嘛……显然是没有条件（米）去换代的，所以如何利用好现有的条件首先就是个问题。之前偶然借助 Hyper-V 得知了 RemoteApps 这项功能，但跑虚拟机[^vm]始终是我个人比较抵触的事情（问就是配置不够分），于是我将目光盯向了 17 年买的老华硕笔记本。这就是咱“自组服务”最初的尝试了。
+之前偶然借助 Hyper-V 得知了 RemoteApp 这项功能，可以无缝使用另一台机分享的 App，听起来很诱人。后来我得知有高校确实借此提供正版软件，“服务共享”也就成了我的折腾方向。如今一切造物的工已闭，我的小局域网终于成熟，我决定翻新一下本文。~~也是避免自己遗忘。~~
 
-[^vm]: 这里仅指传统意义的虚拟机，也就是 VMWare、VirtualBox 之类“模拟一套硬件”的硬件抽象层虚拟化。广义的虚拟机实际上就是虚拟化：Java 语言也有我们熟悉的 JVM 虚拟机，这是编程语言层的虚拟。此外还有 QEMU、Wine、Linux Docker 等在别的层级实现的虚拟化。
+## 最初的尝试是串流
 
-## 基础设施
+RemoteApp 的基础是 RDP 远程桌面。最初搞远程主要为了性能分摊——我把 Adobe 全家桶搬去服务端，这样我就不需要烧手里的轻薄本了——它曾因为负载太高、散热鸡肋，烧坏过主板。
 
-首先除非你想要亲自呆在老机器旁边操作，否则肯定需要远程连接到那台老机器上的，也就需要保证**别的设备能和老机器互通**。
+后来，我把《原神》和《崩坏：星穹铁道》也搬了过去，但 RDP 并不适合这两个游戏——远控的鼠标并不记录位移，只改变坐标。于是我向搜索引擎提问。结论：还真有人搭起来自己的“云原神”，**通过 Moonlight 串流**。
 
-如果两台机同在一个内网（比如以 WiFi、有线等方式，设备间连接同一个路由器），那么通常来说需要**固定老机器的 IP**，否则刚搭的“自组服务”可能没几天就飘不知道哪去，得登进路由器里查咯。固定 IP 可以在老机器的系统里操作，等会具体到系统上再分别讨论；一些路由器也支持用户登录进去固定主机的 IP，但我家网关莫得这个功能。
+::: details 首先还是讲讲如何 RDP 远控
+对于服务端，需要开启 Windows 的远程桌面功能。Linux 和 macOS 或许也有 RDP 服务端，但通常不会作为远程桌面的首选。
 
-若并非同一内网，则更麻烦亿些。我个人折腾过可行的最简方案是 Zerotier **虚拟组网**，毕竟当时对寄网了解有限，搜**内网穿透**也只能搜出来“喂我花生”之类的东西（我家网关也只支持某某壳子）。
-
-:::: details 配置 Zerotier One
-首先当然得有那么个内网。在 [Zerotier](https://my.zerotier.com/login) 上注册/登录账号（可能比较卡，毕竟国外平台），`Create A Network`创建虚拟内网。免费版（截至目前）至多允许同一网络 25 个设备，但对于我来说足够了。
-
-接下来图省事的朋友点进新建的网络，记一下`Network ID`就可以直接安装 Zerotier 客户端了。
-
-::: details 或者，进一步配置虚拟内网
-主要关注以下项：
-
-- `Basics` 网络基础设置
-  - `Name` 给你的内网重新起个拟人的名字。
-  - `Access Control`一般来说保持默认的`Private`（也就是必须你在账号上同意设备加入）即可。
-  - `Advanced` 高级设置
-    - `Manage Routes`相当于路由表了（左边是被访的内网网段，右边是 Zerotier 虚拟 IP）。  
-    可以看看[这篇博客](https://stray.love/jiao-cheng/zerotier-zhong-jie-jiao-cheng)了解一下。
-    - `IPv4 Auto-Assign`里挑一个容易记的 IP 池。比如我就选`10.147.17.*`。
-    - `IPv6 Auto-Assign`就随意了。说来 IPv6 现阶段不就是公网吗（
-    - `DNS`参见[英文文档](https://docs.zerotier.com/dns/)。
-
-然后在设备加入虚拟内网之后，可以在`Members`里找到这个设备，手工给它分配个静态 IP。
-:::
-
-<!-- ::: tabs#zerotierInstall -->
-::: tabs
-== Windows
-Windows 安装之后在开始菜单找到 ZeroTier，然后可以看到任务栏里出现了 ZeroTier 的图标。右键图标，在菜单里直接`Join Network`，粘贴刚刚的`Network ID`，回车即可。
-
-顺带一提，记得在右键菜单里勾上`Start UI at Login`，也就是开机启动。
-
-== Linux systemd
-可以通过官网提供的[命令行](https://www.zerotier.com/download/#linux)、部分包管理器等方式安装 Zerotier One。
-
-安装之后记得确认一下 Zerotier 服务是否开启：
-```bash
-sudo systemctl status zerotier-one.service
-```
-如`systemctl`显示该服务`disabled`、`inactive (dead)`，说明没有启动，启用并立即启动它：
-```bash
-sudo systemctl enable --now zerotier-one.service
-```
-于是就可以使用 Zerotier CLI 了。
-
-我的场景比较简单，不考虑自建 moon 的情况下直接加入虚拟内网：
-```sh
-sudo zerotier-cli join Network_ID
-sudo zerotier-cli listnetworks
-```
-
-== Docker
-[官方文档](https://docs.zerotier.com/docker/)的做法是拉一个 centos 在里面用 systemd 方式安装，属于是脱裤子放屁。但**赋权和 TUN 模式需要注意**。防火墙则需要放行`9993/udp`。
-
-```yml{6-11}
-services:
-  zerotier:
-    image: zerotier/zerotier
-    container_name: zerotier-one
-    restart: unless-stopped
-    network_mode: host
-    cap_add:
-      - NET_ADMIN
-      - SYS_ADMIN
-    devices:
-      - /dev/net/tun:/dev/net/tun
-    volumes:
-      - /var/lib/zerotier-one:/var/lib/zerotier-one
-```
-
-拉起容器之后同样需要加入虚拟内网：
-```sh
-docker exec zerotier-one zerotier-cli join Network_ID
-```
-:::
-
-在设备加入虚拟内网之后，需要再次登上账号同意设备加入（默认建立的是私有内网，需要号主同意加入），并且给它分配固定 IP。
-::::
-
-> [!warning]
-> 在配置基础设施、远程连接的时候，还请**不要**断开老机器的屏幕——至少等能连上了再拔线。
-
-## Windows——性能分摊
-
-相信大多数人玩电脑接触最多的还是 Windows 系统，那么对于如何使用它，想必都是很有经验的罢。根据老机器配置的不同，它承担负载的多寡也自然各有参差。
-
-### 固定 IP 
-
-- Win11 参考[电脑屋](https://www.diannaowu.com/jc/212.html)的教程；
-- Win8.1 及以下通常还是从控制面板固定，也参考[电脑屋](https://www.diannaowu.com/jc/231.html)。
-- Win10 除了控制面板法，也可以直接在“设置—网络和 Internet—状态”中找到上网的网络（通常标以太网或者 WiFi），点进底下的属性，往下划拉到 IP 设置那边手动分配 IP。
-
-### 远程连接
-
-白嫖国产软件的免费服务也可以，最常见的当属向日葵了吧。但我是受不了手机端向日葵广告满天飞，所以还是折腾 Windows 自带的 RDP 吧。
-
-欲使用 RDP 连接，需要启用 Windows 的远程控制功能。据微软称家庭版只能它控别人，不能别人控它。但我都 LTSC 2021 起手了，又有何惧。
 远程控制选项可在以下两个入口找到（以 Win10、11 为准，不推荐“开发人员设置”）：
 
 - 设置—系统—远程桌面，启用之（顺便根据指引把“睡眠”禁用掉、把“网络发现”打开）；
-- 打开“系统属性”[^sysdm]的“远程”选项卡，允许远程连接、勾上“仅允许……”选项（恕我懒得打全称）。
+- 打开`sysdm.cpl`（系统属性）的“远程”选项卡，允许远程连接、勾上“仅允许运行使用网络级别身份验证的远程桌面的计算机连接(建议)”选项。
 
-[^sysdm]: 通常是在“控制面板—系统”（早期 Windows）或“设置—系统—关于”（Win10、11）里跳转。也可`Win+R`直接执行`%windir%\system32\sysdm.cpl`。
+对于客户端，可以通过 Windows 自带的`mstsc`、安卓的 Windows App（原名“RD 桌面”）、Linux 的 FreeRDP 和 Remmina 等工具连上服务器。
 
-然后就可以使用 RDP 连接了。控制端可以用`mstsc`（Windows）、Windows App（Android，原“RD 桌面”）、FreeRDP 以及 Remmina（Linux），等等。
-
-::: warning
-微软账号现在推行免密登录，取而代之的是用 2FA 工具验证登录码，这种方式[**不适用于**](https://support.microsoft.com/zh-cn/account-billing/%E5%A6%82%E4%BD%95%E4%BD%BF%E7%94%A8-microsoft-%E5%B8%90%E6%88%B7%E8%BF%9B%E8%A1%8C%E6%97%A0%E5%AF%86%E7%A0%81%E8%AE%BF%E9%97%AE-674ce301-3574-4387-a93d-916751764c43) RDP 连接。  
-此外，实测发现，微软文档所述的“应用密码”也无法作为凭据。**推荐用本地、带密码的账户托管老机器，密码留空进行远控需要额外做组策略配置，恕不展开。**
+通常来说直连服务端是和向日葵一样的，给你整个桌面。若要像开篇那样只操作某款软件，那么建议服务端借助 [RemoteAppTool](https://github.com/kimmknight/remoteapptool) 工具分发 RDP 配置。客户端拿到 RDP 文件，用`mstsc`之类工具打开它，就可以爽用了。（附[英文版一条龙教程](https://github.com/kimmknight/remoteapptool/wiki/Create-a-RemoteApp-and-use-it-on-another-computer)）
 :::
 
-然后该干嘛干嘛。顺带一提，*远控的鼠标一般是不记录位移、只改变坐标的*，也就是说《原神》这类游戏远程玩效果并不佳；但《剑网三》重制版则更建议远程玩，因为接下来讲的 Moonlight 串流没法向它传递键盘输入。
+由于这套模式已被我验证过异地可行，因此我的讲述会很简略。需要详细指引的还请参阅[知乎专栏](https://zhuanlan.zhihu.com/p/718510054)。
 
-### 串流
-这里的串流主要是指类似“云原神”那样的——服务端跑游戏，其他设备接收画面、回传操作的——类似看别人直播的模式。顺带一提，自己直播也是一种串流，只不过方向相反：是你这边把音画上传[^limited_upload]到直播平台。
+::: details 服务端 Sunshine
+N 卡 GameStream 一是不再维护二是并不泛用，现如今统一推荐 Sunshine。我倾向于安装版`installer.msi`。另外请认准平台`Windows`和 CPU 架构`AMD64`。安装后打开 Sunshine。
 
-串流自建云游戏的主要方式是 Moonlight+Sunshine 和 Parsec，其中前者结合 Zerotier 虚拟组网，甚至可以异地云玩。有关的配置方式可以参考[知乎专栏](https://zhuanlan.zhihu.com/p/718510054)或者 B 站搜索“自建云原神”之类的关键词（也可以看看“阿西西”这个 UP 主的魔改 Moonlight 客户端）。咱已经很久没搞了，讲出来也不一定对，就略过吧。
+首次启动需要配置账密。接下来放一下我的设置。
 
-[^limited_upload]: 目前国内的 ISP（又或者运营商）对上传带宽限制得很死，个人通常不会允许大规模的上传（尤其 BT、PT、PCDN，其中以 PCDN 为甚——很多软件都会在运行时偷偷跑上传），否则容易吃传单（据说可以投诉，但我这人懒得扯皮）；企业商宽、专线通常会给多一点，但就极客湾的遭遇来看似乎也仅仅是“一点”，而且价格比较高昂。可能云游戏亏损就是亏损在这吧。
+- 我已经很久没有 Use my English 了。首先自然是改中文（
+- Input 板块
+  - 需要**启用手柄输入**。
+  - 我没米，用`ViGEmBus`驱动。
+  - 模拟`Xbox 360`手柄。买了 HID 驱动的或许可以选个更好用的。
 
-### 文件共享
+我串流基本上就玩玩米游。如今原、铁、绝均有热手柄切换，模拟 X360 手柄足以应对多数的游戏内操作，并不需要第三方 Moonlight。
 
-最简单的就是 Windows 自带的 Samba（SMB）文件共享，也就是右键文件/文件夹属性里边的“共享”选项卡。
+另注：若需要 frp 穿透串流服务，**建议直接在本机上运行 frp 客户端**。不要指望软路由或内网其他主机代传数据包——稳定性很差。
+:::
 
-此外还有其他参考：
+::: details 客户端 Moonlight
+Moonlight 官网：[moonlight-stream.org](https://moonlight-stream.org/)。其中安卓端还可以从 Google Play 获取。
 
-- 网络文件系统 NFS：参见[微软文档](https://learn.microsoft.com/zh-cn/windows-server/storage/nfs/nfs-overview)
-- WebDav 服务器（需要 IIS）：参见[微软文档](https://learn.microsoft.com/zh-cn/iis/install/installing-publishing-technologies/installing-and-configuring-webdav-on-iis#enabling-webdav-publishing-by-using-iis-manager)，或参考[《Windows 开启 WebDAV》（少数派）](https://sspai.com/post/78540)
+同样的，放一下我的设置：画面 720p、60 fps、10 Mbps（走公网不要太高，在家玩就看设备能吃多高负载）；在触摸屏上显示虚拟手柄。
+:::
 
-### 其他服务
+我现有的条件并不需要像参考专栏那样，讨论手柄、电视、虚拟屏幕。到目前为止只需要确认：Moonlight 找得到服务端吗？PIN 配对能过吗？能点进 Desktop 显示服务端的桌面吗？**如果不能，首先检查两边是怎么设置的**。若是最简单的情形都搭不起来，别的讨论自然也就没必要了。
 
-- 推流机（挂着直播平台的直播软件，开第三方推流接收内网 OBS 推过来的 rtmp 串流）
-- 挂下载（主要是各种限速客户端的下载，或者数据量大的下载）
-- 自动化脚本
-- RemoteApps（迫真“家庭”版 Office，当然还有 Adobe 全家桶，等等） 
-- ……
+## 从 NAS 到家里云
 
-## Linux——Web 接口
+有一说一，NAS 这品类多少有种智商税的感觉。!!要说硬件吧，都说 J1900、N100 云云，是为省电么？然后 SATA 接口（奢侈点还可以是 NVMe、PCIe）多几个，就成了炙手可热的 NAS 主板。要说软件吧，群友们说卖点在于“省心不折腾”，我看群晖还是太弱保软了。当然，手握 TB 级大大大仓库，谨慎点无可厚非。!! 我反正不太信任所谓的“成品 NAS”。所以我打算自己折腾。……本来是这样的。
 
-Linux 通常还是作为服务器而非日用的系统使用，所以相比费劲折腾 VNC 等远程桌面，不妨就让它挂一些长线运行的服务好了。而既然莫得远程桌面，这些长线服务很显然只剩 WebUI 这一种可视化的选择。当然如果你更偏好 CLI（命令行界面），那也不是不行。
+然鹅 2025 年折腾半天小主机，最大的短板甚至不是没米买不起硬盘，而是接口太少。没办法，数据仓库只能改装成数据灵车，转型“提供服务”的家里云了。
 
-### 固定 IP
+### 刷机
 
-不同的发行版主要用到的网络管理工具都不太一样。
+多少也是玩过 Linux 的，发行版不需要纠结。萌新的话，可以阅读[这篇教程](https://zhuanlan.zhihu.com/p/698434939)先装个 Ubuntu Server 玩玩。不过教程的版本已经跟不上了，推荐最新版 26.04 LTS。放心，安装过程没什么区别。
 
-- 像 Arch Linux 安装阶段会用`systemd-networkd`分配固定 IP；
-- 而 Ubuntu 虽然也有上述服务，但更多在用`Netplan`（参见 [FreeCodeCamp](https://www.freecodecamp.org/chinese/news/setting-a-static-ip-in-ubuntu-linux-ip-address-tutorial/)）；
-- 还可以用`ifconfig`做**临时**配置：
+::: details 题外话
+“话说 Arch Linux 是怎么变成 Linux 界原神一样的存在的（”  
+“非要归结大概是对某些特殊人群的刻板印象”  
+“用 Arch 的都是小男娘是吧（”  
+……
+:::
+
+装完系统需要装 Docker。**除`nginx`外，下面列的所有 Web 服务均通过 Docker 容器运行**。所幸，Docker 官方文档也针对 Ubuntu 写了[明确的教程](https://docs.docker.com/engine/install/ubuntu/)。
+
+### 反向代理：Nginx
+服务一多，记端口就成了烧心的事。利用 nginx，至少可以有个主页用来导航。当然，更优雅的方式自然是域名。
+
+```nginx
+server {
+        listen 80;
+        listen [::]:80;
+        server_name agnas.lan;  # why not both?
+
+        root /var/www/html;
+        index index.html index.htm;
+        location / {
+                try_files $uri $uri/ =404;
+        }
+}
+```
+
+nginx 装完，默认会在`/var/www/html`（如上所示，由`root`指定）塞`index.html`（优先加载这个）。让 Copilot 帮你写一个 [LinkTree 数字名片式](https://static.agxcoy.shimakaze.org)的导航主页应该不难？
+
+上面的`server`块有一句`server_name agnas.lan`。这句交代 nginx：客户端得**访问这个域名才会有主页看**。若客户端**直接输入 IP，它就会报 404**：因为我没给 IP 访问写`server`块，莫得资源给你。这样就实现了基本的访问控制。
+
+> docker 部署 nginx 只暴露`nginx.conf`，要写`server`块翻来翻去怪麻烦的。我寻思还是直接装在宿主系统方便。这样可以对每个服务都做拆分，`/etc/nginx/conf.d`里一个服务对应一个`.conf`，利好我增删改。
+
+### 文件共享：WebDav
+在“共享\*音频\*资源”这件事上，最让我难以接受的事就是元数据刮削。歌曲依据下载平台不同，内嵌的元数据标准不一甚至根本没有；同人音声 / ASMR 更是几乎只能手动整理——而这注定是个吃力不讨好的工作。
+
+对于我这种家庭网络，费心整理这些资源有什么好处么？文件名已经足够充当标题，直接找出来听不就好了。这么一想，成品 NAS 那样的 GUI 资源管理器确实是方便。最终我选择相信大肥鱼，搭建一个折中的方案：WebDav Server 搭配安卓的 AIMP 应用。
+
+```yml
+services:
+  webdav:
+    image: rclone/rclone:latest
+    container_name: webdav
+    restart: unless-stopped
+    command: serve webdav /data --addr 0.0.0.0:8080 --user <NAME> --pass <P@SSWORD>
+    ports:
+      - "127.0.0.1:3072:8080"
+    volumes:
+      - <DIR PATH>:/data
+```
+
+由于 Docker 有可能绕过`ufw`（此外它不支持`nftables`），安全起见只把容器暴露在本地回环。外边的设备如何访问？前面装的 nginx 正好拿来反代。另外 AIMP 播放时要先读整个文件，建议放宽传输的时延`proxy_xxxx_timeout`和流量控制。
+
+### 流媒体：Jellyfin
+AIMP“先读整个文件”还是太原始了，不妨再搭一个流媒体音像库。开源方案中大概只有 Jellyfin 没有乱七八糟的 Premium 订阅。但反过来，Emby 和 Plex 或许更舒心一点？
+
+我没有看电影的需求，利用 Jellyfin 不过是托管**零散的视频——“家庭视频和照片”类型媒体库**就足够了。DLsite 下载的音声可以用`dvtag`批量刮削，总归也能享受到**专辑般的体验——用“音乐库”来管理**。**电子书则不推荐用 Jellyfin 托管**，阅读体验很差。
+
+```yml
+services:
+  jellyfin:
+    image: nyanmisaka/jellyfin:latest
+    container_name: jellyfin
+    network_mode: "host"
+    volumes:
+      - jellyfin-config:/config
+      - jellyfin-cache:/cache
+      - <READ ONLY SRC>:/media:ro,nosuid,nodev  # FOR LTS COLLECTION
+      - <READ WRITE SRC>:/expansion   # FOR WATCH-THEN-DELETE
+      # - /dev/dri/renderD128:/dev/dri/renderD128
+      - type: bind
+        source: /usr/share/fonts/opentype
+        target: /usr/local/share/fonts/custom
+        read_only: true
+    devices:
+      - /dev/dri/renderD128:/dev/dri/renderD128:rw
+      #- /dev/dri/card0:/dev/dri/card0
+    restart: 'unless-stopped'
+    #environment:
+    #  - JELLYFIN_PublishedServerUrl=http://localhost:8096
+    extra_hosts:
+      - 'host.docker.internal:host-gateway'
+volumes:
+  jellyfin-cache:
+    driver: local
+  jellyfin-config:
+    driver: local
+```
+对于 Jellyfin 而言，它只需用到渲染节点，`cardX`并不必需。我的家里云是开篇那台轻薄本，所谓的锐炬核显。大多数 NAS 也是依托 Intel 核显，那么 nyanmisaka 佬的开箱即用镜像就很合适，已经装好核显驱动了。但需要注意：在 Dashboard 转码设置里，**你能启用的解码格式取决于硬件支持什么格式**。换言之，核显也是分档次的。
 
 ```bash
-ifconfig  # 查看所有网卡的配置信息
-ifconfig eth0  # 查看某网卡的配置信息，如 eth0
-ifconfig eth0 172.16.129.108 netmask 255.255.255.0  # 配置网卡的临时生效的IP地址
-route add default gw 172.16.129.254  # 配置网关
+ubuntu@agnas:~$ sudo docker exec -it jellyfin /bin/bash
+root@agnas:/# /usr/share/jellyfin-ffmpeg/vainfo
 ```
 
-总之，具体问题（发行版）具体分析，像`/etc/sysconfig/network-scripts`这种上古教程还是不要无脑跟了。~~我的 Ubuntu Server 24.04.2 LTS 连`sysconfig`都莫得。~~
+Jellyfin 除了要反代根路由之外，`/socket`需要单独配置。可以抄一下[官方文档](https://jellyfin.org/docs/general/post-install/networking/reverse-proxy/nginx/)。
 
-### SSH 远程连接
+### 电子书库：Kavita
+刚刚提到，Jellyfin 并不适合托管电子书。虽然它集成了`jellyfin-plugin-bookshelf`，引入了书库，但：
+- `cb*` `epub` `pdf`均是左右翻页，并且调整不了；
+- 展示的书架完全基于文件树——它甚至不像专辑那样同系列聚合。
 
-安装`openssh`包，并启用`sshd`服务。多数软件包管理器应该都支持 SSH。以咱的 Ubuntu Server 为例：
+~~一开始我甚至在吐槽它不支持`txt` `doc(x)`，但找来找去发现类似项目都不支持，那只能归结为我的问题了。~~
 
-```bash
-sudo apt update
-sudo apt install openssh
-sudo systemctl enable --now sshd
-sudo systemctl status sshd
+不好用那自然要找替代品。自建社区里普遍推荐 Kavita 作为电子书库，上手之后发现其实也没那么难。
+
+```yml
+services:
+  kavita:
+    image: jvmilazz0/kavita:latest
+    container_name: kavita
+    restart: unless-stopped
+    volumes:
+      - kfc-cfg:/kavita/config
+      - /mnt/expand/Books/Comics:/manga:ro
+      - /mnt/expand/Books/Texts:/books:ro
+    environment:
+      - TZ=Asia/Shanghai
+    ports:
+      - "127.0.0.1:20010:5000"
+
+volumes:
+  kfc-cfg:
 ```
+事实上暴露到公网的服务理应约束各种权限才是。但我原本托管 compose 配置的仓库找不回来了（Liteyuki Gitea 似了），莫得抄我干脆就摆烂了。书库服务我是用 frp 穿透，10Mbps 阅读体验还可以。
 
-### 部署服务（分层讨论）
+文件组织并不需要花太多精力，用 PowerShell 批量重命名都足够应付。通常来说，不特意去写`ComicInfo.xml`的话，只需要让同系列漫画遵循`漫画名 v第几卷 c第几章.*`就可以了。像`To Love Ru v09 c071-079.cbz`。更详细的命名规则参见[官方文档](https://wiki.kavitareader.com/guides/scanner/managefiles/)。
 
-首先说一下分层怎么回事。有些服务可能是通过容器分发的，那么 Docker 就是这些服务的下层，为这些服务提供支持（有点绕口？）；而 Docker、npm 之类通常又依赖国外的源（像 DockerHub、npmjs），于是代理又是容器的下层。~~当然正经分类起来这些都属于应用层。只是细化一下粒度便于讨论。~~
+### 杂七杂八
 
-::: details 代理层（以 Mihomo 为例）
-Mihomo 可以理解为 Clash 的后继，所幸 Clash 的许多配置还是能兼容的（至少我的机场订阅可以直接覆盖使用）。但更好的办法还是编写配置文件了。
+- PiGallery 2：撰写的时候发现它（对我）已经不是刚需了，所以就不贴我的垃圾配置了。
 
-我参考了“虚空终端”[^yuanshen]文档的 GeoX [快捷配置](https://wiki.metacubex.one/example/conf/)：
-```yaml
-geox-url:
-  geoip: "https://fastly.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@release/geoip.dat"
-  geosite: "https://fastly.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@release/geosite.dat"
-  mmdb: "https://fastly.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@release/geoip.metadb"
-  asn: "https://github.com/xishang0128/geoip/releases/download/latest/GeoLite2-ASN.mmdb"
+> 倒是官方的 [compose.yml](https://github.com/bpatrik/pigallery2/blob/master/docker/docker-compose/default/docker-compose.yml) 和 [nginx.conf](https://github.com/bpatrik/pigallery2/blob/master/docker/docker-compose/default/nginx.conf) 借鉴价值更大一些。
+
+- qbittorrent-nox：把 [docker-qbittorent-nox](https://github.com/qbittorrent/docker-qbittorrent-nox) 仓库搞下来，改一下环境变量`.env`，跑起。
+
+::: details 根路由反代
+[官方 Wiki](https://github.com/qbittorrent/qBittorrent/wiki/NGINX-Reverse-Proxy-for-Web-UI) 的 nginx 反代基于子路由`/qbt/`。但我都配置内网域名了，当然更希望直接从域名登录 WebUI。
+
+但这样有个问题：从 LinkTree 主页跳转过来会导致跨域（`qbit.agnas.lan` $\notin$ `agnas.lan`）；手打域名倒是能正常登录。也是气笑了。
+
+解决方案也很简单：`rel="noreferrer"`。
+```html
+<a class="link-button" href="http://qbit.agnas.lan" target="_blank" rel="noopener noreferrer">qBittorrent (admin)</a>
 ```
-但遗憾的是在代理尚未配置好的情况下，似乎哪怕是`jsdelivr`镜像都很难获取到 Geo 信息。那么还是手动下载吧。  
-实际上只需下载`geoip.dat`并更名`GeoIP.dat`、`geosite.dat`更名`GeoSite.dat`（Linux 对文件名大小写敏感），丢进 mihomo 配置目录即可（也就是`config.yaml`所在位置）。
-
-[^yuanshen]: 文档简介就是这么写的：“‘虚空终端’是一个基于开源项目‘原神’的二次开发版本”。或许是起名灵感，又或者是避嫌。
 :::
 
-<!-- ::: note 应用支持层 -->
-> [!note] 应用支持层
-> 主要就是 Docker。Docker 的安装参见官方文档。出于一些原因，现行很多镜像源并不可靠也并不完整，不如直接配置代理（参见[《如何配置 docker 通过代理服务器拉取镜像》（博客园）](https://www.cnblogs.com/abc1069/p/17496240.html)）。
->
-> `pnpm`或者说`node`直接上官网复制 Linux 安装脚本就彳亍，但**不建议去装 Docker 镜像**[^pnpm_docker_image]！
->
-> [^pnpm_docker_image]: 个人理解吧……Docker 镜像通常是部署用的，比如 CI/CD runner 跑工作流，需要拉`node`容器生成我这博客的`dist`成品。直接拿来开发个人觉得不太妥。
-<!-- ::: -->
+- yt-dlp-webui：这项目已经 Archive 了。正在寻找平替……
 
-::: details 应用层
-这块不是重点，各种服务有它自己的参考文档。
+## 最后一块拼图叫软路由
 
-- `webmin`：提供 WebUI 以配置服务器的系统，以及监测服务器的性能占用。
-- `aria2`与`AriaNg`：提供直链、BT、PT 下载支持。参见[《手把手教你使用 Docker 搭建 aria2+AriaNg，打造自己的离线下载服务器》（博客园）](https://www.cnblogs.com/wqp001/p/14709997.html) [^ariang_baidupan]。
-- `jellyfin` `emby`：影音服务器。个人觉得就*资源管理的便利性*而言，Jellyfin 并不算好；但 Emby 白嫖着用也不见得操作有多舒服。
-- `vscode-server`：控制端可利用 VSCode 配合 Remote-SSH 插件连上服务器，做些跨平台开发……或者 Linux Native 开发。~~真有人在 Linux 编译 MSVC x86-64 吗？有的话浇我。~~
-- `ssh`：Xshell 做些命令行活计，Xftp 做些文件交换活计。
-- `nfs`：和前面 Windows 一样，可以挂共享文件系统。
-- ……
+旧轻薄本有了归宿，这是好事。但小主机还是不知道干嘛。在[《FTTR 旁路由》](./proxy-router.md)中我说过，**旁路由最大的问题在于 IPv6，且最简单的办法是双层 NAT**。为了解决这个问题，我买了块 2.5G 网卡（正好小主机有个空闲的 m.2 A-Key 位）。于是怎么折腾软路由也成了本文要讨论的问题。
 
-[^ariang_baidupan]: 自从 !!Pandownload!! 被赐似之后，这种套取直链的油猴插件就多半是骗钱引流的“浑水”了，**不建议尝试**！但当年这玩意能火，或许也说明有些慢速下载获取到合适的直链、搭配代理，确实能提速吧。
-:::
+既然做主路由，它承载的服务基本上也就围绕网络展开。当然也有例外：`aria2`。我的 2.5G 网止步于软路由，下游只有 1Gbps。
 
-## 后记
-
-通篇看下来，我的服务场景都挺简单的，不是吗？说实话……我并不熟悉寄网（哪怕为了跨考自学过 408），平时也没有太多 Web 编程的实践和需求。能简单搭这么一个自用的服务便已经方便我不少了。若是真正的大佬，或许还会利用反代、软路由等种种轮子实现更加 NB 的东西吧。
-
-不过反正我这人也没什么水平，笔记也不过抛砖引玉。菜逼有菜逼的天马行空，简单点写，懂的都懂。
+> 未完待续……（我打算重新刷机，配到符合我诉求了再写，咕咕咕。）
